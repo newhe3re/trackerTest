@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#09090f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Трекер">
+  <title>Трекер свободы</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #09090f;
+      --surface: #0f0f18;
+      --surface2: #14141f;
+      --border: #1c1c2e;
+      --text: #d0d0e0;
+      --muted: #50506a;
+      --porn: #e8405a;
+      --gambling: #e8a020;
+      --green: #22c55e;
+      --blue: #4488ff;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    html, body {
+      height: 100%; background: var(--bg); color: var(--text);
+      font-family: var(--sans); font-size: 16px;
+      -webkit-font-smoothing: antialiased; overscroll-behavior: none;
+    }
+
+    #app {
+      max-width: 480px; margin: 0 auto; min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+
+    .screen { flex: 1; padding: 20px 16px 88px; overflow-y: auto; display: none; }
+    .screen.active { display: block; }
+
+    /* NAV */
+    .nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px; background: var(--surface);
+      border-top: 1px solid var(--border); display: flex; z-index: 100;
+    }
+    .nav-btn {
+      flex: 1; padding: 10px 4px 14px; background: none; border: none;
+      color: var(--muted); font-family: var(--sans); font-size: 10px;
+      cursor: pointer; display: flex; flex-direction: column;
+      align-items: center; gap: 4px; transition: color 0.2s; letter-spacing: 0.3px;
+    }
+    .nav-btn.active { color: var(--text); }
+    .nav-btn svg { width: 20px; height: 20px; }
+
+    /* HOME */
+    .home-label {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--muted); text-align: center;
+      padding: 28px 0 24px;
+    }
+
+    .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .counter-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 3px; padding: 18px 14px; text-align: center;
+    }
+    .counter-card.porn { border-top: 2px solid var(--porn); }
+    .counter-card.gambling { border-top: 2px solid var(--gambling); }
+    .counter-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .counter-days { font-family: var(--mono); font-size: 56px; font-weight: 700; line-height: 1; margin-bottom: 2px; }
+    .counter-card.porn .counter-days { color: var(--porn); }
+    .counter-card.gambling .counter-days { color: var(--gambling); }
+    .counter-unit { font-size: 11px; color: var(--muted); }
+    .counter-best { font-size: 10px; color: var(--muted); margin-top: 6px; font-family: var(--mono); }
+
+    .milestones { margin-bottom: 22px; }
+    .milestone-row { margin-bottom: 14px; }
+    .milestone-header {
+      display: flex; justify-content: space-between; font-size: 11px;
+      color: var(--muted); margin-bottom: 6px; font-family: var(--mono);
+    }
+    .milestone-bar-bg { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .milestone-bar-fill { height: 100%; border-radius: 2px; transition: width 0.8s ease; }
+    .porn-bar { background: var(--porn); }
+    .gambling-bar { background: var(--gambling); }
+    .milestone-chips { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+    .chip {
+      font-family: var(--mono); font-size: 10px; padding: 2px 7px;
+      border-radius: 2px; border: 1px solid var(--border); color: var(--muted);
+    }
+    .chip.achieved { border-color: var(--green); color: var(--green); }
+
+    /* BUTTONS */
+    .btn {
+      display: block; width: 100%; padding: 15px; border: none; border-radius: 3px;
+      font-family: var(--sans); font-size: 15px; font-weight: 500; cursor: pointer;
+      text-align: center; transition: opacity 0.15s, transform 0.1s; letter-spacing: 0.2px;
+      margin-bottom: 10px;
+    }
+    .btn:active { transform: scale(0.98); opacity: 0.8; }
+    .btn-primary { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: rgba(232,64,90,0.1); border: 1px solid rgba(232,64,90,0.3); color: var(--porn); }
+    .btn-crisis {
+      background: rgba(232,160,32,0.1); border: 1px solid rgba(232,160,32,0.3);
+      color: var(--gambling); font-size: 16px; padding: 18px;
+    }
+    .btn-small { display: inline-block; width: auto; padding: 9px 14px; font-size: 13px; margin: 0 6px 8px 0; }
+    .btn-destructive { background: rgba(232,64,90,0.08); border: 1px solid rgba(232,64,90,0.2); color: var(--porn); }
+
+    /* SECTION TITLE */
+    .st {
+      font-family: var(--mono); font-size: 9px; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--muted); margin: 26px 0 14px;
+    }
+
+    /* FORM */
+    .form-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 3px; padding: 18px; margin-bottom: 14px;
+    }
+    .form-title { font-size: 10px; color: var(--muted); font-family: var(--mono); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 14px; }
+
+    .option-list { display: flex; flex-direction: column; gap: 8px; }
+    .option-btn {
+      padding: 13px 15px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 3px; color: var(--text); font-family: var(--sans); font-size: 14px;
+      text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s; width: 100%;
+    }
+    .option-btn.selected { border-color: var(--blue); background: rgba(68,136,255,0.08); color: #88aaff; }
+
+    .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .checkbox-list { display: flex; flex-direction: column; gap: 8px; }
+    .checkbox-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 3px;
+      cursor: pointer; transition: border-color 0.15s; user-select: none;
+    }
+    .checkbox-item.checked { border-color: var(--blue); background: rgba(68,136,255,0.06); }
+    .checkbox-box {
+      width: 17px; height: 17px; border: 1px solid var(--muted); border-radius: 3px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .checkbox-item.checked .checkbox-box { border-color: var(--blue); background: var(--blue); }
+    .checkbox-label { font-size: 14px; }
+
+    .step-ind {
+      font-family: var(--mono); font-size: 10px; color: var(--muted);
+      letter-spacing: 2px; text-align: center; margin-bottom: 18px;
+    }
+
+    .step-nav { display: flex; gap: 10px; margin-top: 14px; }
+    .step-nav .btn { margin-bottom: 0; }
+
+    textarea {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 3px; padding: 13px 14px; color: var(--text); font-family: var(--sans);
+      font-size: 14px; resize: none; height: 100px; outline: none;
+    }
+    textarea:focus { border-color: var(--blue); }
+    textarea::placeholder { color: var(--muted); }
+
+    input[type="text"], input[type="date"] {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 3px; padding: 13px 14px; color: var(--text); font-family: var(--sans);
+      font-size: 14px; outline: none;
+    }
+    input:focus { border-color: var(--blue); }
+    input[type="date"] { color-scheme: dark; }
+
+    /* POST-RELAPSE */
+    .post-relapse { text-align: center; padding: 40px 16px; }
+    .post-relapse h2 { font-family: var(--mono); font-size: 12px; letter-spacing: 3px; color: var(--muted); margin-bottom: 20px; }
+    .post-relapse p { font-size: 15px; color: var(--text); line-height: 1.6; }
+    .post-relapse .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .post-relapse .q { font-size: 13px; color: var(--muted); margin: 24px 0 16px; }
+    .quick-actions { display: flex; flex-wrap: wrap; justify-content: center; }
+
+    /* CRISIS */
+    .crisis-header {
+      font-family: var(--mono); font-size: 9px; letter-spacing: 4px;
+      color: var(--muted); text-align: center; padding: 24px 0 28px; text-transform: uppercase;
+    }
+
+    .timer-block { text-align: center; margin-bottom: 36px; }
+    .timer-display {
+      font-family: var(--mono); font-size: 80px; font-weight: 700;
+      color: var(--gambling); letter-spacing: -3px; line-height: 1; margin-bottom: 10px;
+    }
+    .timer-display.done { color: var(--green); font-size: 48px; }
+    .timer-text { font-size: 13px; color: var(--muted); line-height: 1.6; max-width: 260px; margin: 0 auto; }
+    .timer-controls { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+    .timer-btn {
+      background: none; border: 1px solid var(--border); color: var(--muted);
+      padding: 8px 18px; border-radius: 3px; font-family: var(--sans);
+      font-size: 13px; cursor: pointer;
+    }
+
+    .breathing-block { text-align: center; margin-bottom: 36px; }
+    .breathing-circle-wrap {
+      position: relative; width: 160px; height: 160px; margin: 0 auto 14px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .breathing-ring {
+      position: absolute; border-radius: 50%;
+      background: rgba(68,136,255,0.06); border: 1px solid rgba(68,136,255,0.2);
+      transition: width 0.5s ease, height 0.5s ease;
+    }
+    .breathing-circle {
+      width: 70px; height: 70px; border-radius: 50%;
+      background: rgba(68,136,255,0.12); border: 2px solid rgba(68,136,255,0.5);
+      display: flex; align-items: center; justify-content: center;
+      transition: width 0.5s ease, height 0.5s ease;
+      position: relative; z-index: 1;
+    }
+    .breath-num { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--blue); }
+    .breath-phase-text { font-size: 15px; color: var(--text); margin-bottom: 4px; min-height: 22px; }
+    .breath-cycle-text { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .breath-start-btn {
+      background: rgba(68,136,255,0.08); border: 1px solid rgba(68,136,255,0.25);
+      color: var(--blue); padding: 11px 28px; border-radius: 3px;
+      font-family: var(--sans); font-size: 14px; cursor: pointer; margin-top: 12px;
+    }
+
+    .actions-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-bottom: 28px; }
+    .actions-list li {
+      padding: 13px 15px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 3px; font-size: 14px; display: flex; align-items: flex-start; gap: 10px;
+    }
+    .actions-list li::before { content: '→'; color: var(--muted); font-family: var(--mono); flex-shrink: 0; margin-top: 1px; }
+
+    /* STATS */
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 18px; margin-bottom: 10px; }
+    .stat-card-title { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+    .stat-number { font-family: var(--mono); font-size: 40px; font-weight: 700; line-height: 1; }
+    .stat-desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .stat-row { display: flex; gap: 10px; }
+    .stat-row .stat-card { flex: 1; }
+
+    .heatmap { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-top: 6px; }
+    .heatmap-cell { aspect-ratio: 1; border-radius: 2px; background: var(--surface2); }
+    .heatmap-cell.has-porn { background: var(--porn); opacity: 0.65; }
+    .heatmap-cell.has-gambling { background: var(--gambling); opacity: 0.65; }
+    .heatmap-cell.has-both { background: linear-gradient(135deg, var(--porn) 50%, var(--gambling) 50%); opacity: 0.75; }
+    .heatmap-cell.is-today { box-shadow: 0 0 0 1px var(--text); }
+    .heatmap-legend { display: flex; gap: 14px; font-size: 10px; color: var(--muted); margin-bottom: 8px; }
+
+    .bar-chart { display: flex; flex-direction: column; gap: 10px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; }
+    .bar-label { font-size: 11px; color: var(--muted); width: 120px; flex-shrink: 0; font-family: var(--mono); }
+    .bar-track { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 3px; background: var(--blue); transition: width 0.8s ease; }
+    .bar-count { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 18px; text-align: right; }
+
+    /* DIARY */
+    .diary-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 18px; margin-bottom: 12px; }
+    .diary-date { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 14px; }
+
+    .mood-row { display: flex; gap: 7px; margin-bottom: 14px; }
+    .mood-btn {
+      flex: 1; padding: 12px 6px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 3px; font-size: 22px; cursor: pointer; text-align: center; transition: border-color 0.15s;
+    }
+    .mood-btn.selected { border-color: var(--blue); background: rgba(68,136,255,0.08); }
+
+    .pill-group { display: flex; gap: 7px; margin-bottom: 14px; flex-wrap: wrap; }
+    .pill {
+      padding: 8px 14px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 20px; font-size: 13px; color: var(--muted); cursor: pointer; transition: all 0.15s;
+    }
+    .pill.selected { border-color: var(--blue); color: var(--text); background: rgba(68,136,255,0.08); }
+
+    .diary-past { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 12px 15px; margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; }
+    .dpast-left { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .dpast-right { display: flex; align-items: center; gap: 10px; }
+    .dpast-mood { font-size: 18px; }
+    .dpast-tag { font-size: 10px; padding: 3px 8px; border-radius: 10px; background: var(--surface2); color: var(--muted); font-family: var(--mono); }
+    .dpast-tag.relapsed { color: var(--porn); background: rgba(232,64,90,0.1); }
+
+    /* SETTINGS */
+    .setting-block { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 16px 18px; margin-bottom: 8px; }
+    .setting-label { font-size: 10px; color: var(--muted); font-family: var(--mono); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; display: block; }
+
+    /* TOAST */
+    .toast {
+      position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%) translateY(12px);
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 3px;
+      padding: 11px 18px; font-size: 13px; color: var(--text); opacity: 0;
+      transition: opacity 0.25s, transform 0.25s; pointer-events: none;
+      white-space: nowrap; z-index: 999; max-width: calc(100vw - 32px);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* INSTALL BANNER */
+    .install-banner {
+      position: fixed; bottom: 68px; left: 12px; right: 12px; max-width: 456px;
+      margin: 0 auto; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 3px; padding: 14px 16px; z-index: 200; display: none;
+      align-items: center; gap: 12px;
+    }
+    .install-banner.visible { display: flex; }
+    .install-banner-text { flex: 1; font-size: 13px; color: var(--text); }
+    .install-banner-text span { color: var(--muted); font-size: 11px; display: block; margin-top: 2px; }
+    .install-banner-btn { background: var(--blue); color: white; border: none; border-radius: 3px; padding: 9px 16px; font-family: var(--sans); font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .install-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; padding: 2px 4px; }
+
+    .no-data { text-align: center; padding: 30px 20px; color: var(--muted); font-size: 12px; font-family: var(--mono); }
+
+    .interval-note { font-size: 11px; color: var(--muted); margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .interval-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+    .interval-label { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+    .interval-label.porn { color: var(--porn); }
+    .interval-label.gamb { color: var(--gambling); }
+    .interval-val { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); }
+    .interval-unit { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="screen-home" class="screen active"></div>
+  <div id="screen-relapse" class="screen"></div>
+  <div id="screen-crisis" class="screen"></div>
+  <div id="screen-stats" class="screen"></div>
+  <div id="screen-diary" class="screen"></div>
+  <div id="screen-settings" class="screen"></div>
+
+  <nav class="nav">
+    <button class="nav-btn active" onclick="go('home')" id="nav-home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1v-9.5z"/><path d="M9 21V13h6v8"/></svg>
+      Главная
+    </button>
+    <button class="nav-btn" onclick="go('relapse')" id="nav-relapse">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="13"/><circle cx="12" cy="16" r="0.6" fill="currentColor"/></svg>
+      Срыв
+    </button>
+    <button class="nav-btn" onclick="go('stats')" id="nav-stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="13" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="13" rx="1"/><rect x="17" y="4" width="4" height="17" rx="1"/></svg>
+      Стат
+    </button>
+    <button class="nav-btn" onclick="go('diary')" id="nav-diary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="7" y1="14" x2="13" y2="14"/></svg>
+      Дневник
+    </button>
+    <button class="nav-btn" onclick="go('settings')" id="nav-settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      Настройки
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+  <div class="install-banner" id="install-banner">
+    <div class="install-banner-text">
+      Добавить на экран
+      <span>Работает без интернета</span>
+    </div>
+    <button class="install-banner-btn" id="install-btn">Добавить</button>
+    <button class="install-close" id="install-close">×</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const DEFAULTS = {
+  name: 'Алексей',
+  pornStartDate: null,
+  gamblingStartDate: null,
+  pornBestStreak: 0,
+  gamblingBestStreak: 0,
+  relapses: [],
+  diary: [],
+};
+
+let S = (() => {
+  try { const s = localStorage.getItem('tracker_v1'); return s ? {...DEFAULTS, ...JSON.parse(s)} : {...DEFAULTS}; }
+  catch(e) { return {...DEFAULTS}; }
+})();
+
+function save() { localStorage.setItem('tracker_v1', JSON.stringify(S)); }
+
+// ============================================================
+// UTILS
+// ============================================================
+function daysSince(iso) {
+  if (!iso) return 0;
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+}
+
+function plural(n) {
+  if (n % 10 === 1 && n % 100 !== 11) return 'день';
+  if ([2,3,4].includes(n % 10) && ![12,13,14].includes(n % 100)) return 'дня';
+  return 'дней';
+}
+
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+const MILESTONES = [3, 7, 14, 30, 60, 90];
+
+function msProgress(days) {
+  const achieved = MILESTONES.filter(m => days >= m);
+  const next = MILESTONES.find(m => days < m) || MILESTONES[MILESTONES.length - 1];
+  const prev = achieved.length ? achieved[achieved.length - 1] : 0;
+  const pct = (next === prev) ? 100 : Math.min(100, ((days - prev) / (next - prev)) * 100);
+  return { achieved, next, prev, pct };
+}
+
+// ============================================================
+// ROUTER
+// ============================================================
+let current = 'home';
+let timerInt = null;
+let breathInt = null;
+let breathRunning = false;
+
+function go(screen) {
+  if (current === 'crisis' && screen !== 'crisis') {
+    clearInterval(timerInt); clearInterval(breathInt); breathRunning = false;
+  }
+  if (screen === 'relapse') { rfData = {}; }
+
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + screen).classList.add('active');
+  const nb = document.getElementById('nav-' + screen);
+  if (nb) nb.classList.add('active');
+  current = screen;
+  render(screen);
+  window.scrollTo(0, 0);
+}
+
+function render(s) {
+  switch(s) {
+    case 'home': renderHome(); break;
+    case 'relapse': renderRelapse(1); break;
+    case 'crisis': renderCrisis(); break;
+    case 'stats': renderStats(); break;
+    case 'diary': renderDiary(); break;
+    case 'settings': renderSettings(); break;
+  }
+}
+
+// ============================================================
+// HOME
+// ============================================================
+function renderHome() {
+  const pd = daysSince(S.pornStartDate), gd = daysSince(S.gamblingStartDate);
+  const pm = msProgress(pd), gm = msProgress(gd);
+  document.getElementById('screen-home').innerHTML = `
+    <div class="home-label">Трекер свободы · ${S.name}</div>
+    <div class="counter-grid">
+      <div class="counter-card porn">
+        <div class="counter-label">Без порно</div>
+        <div class="counter-days">${pd}</div>
+        <div class="counter-unit">${plural(pd)}</div>
+        <div class="counter-best">рекорд ${S.pornBestStreak}д</div>
+      </div>
+      <div class="counter-card gambling">
+        <div class="counter-label">Без казино</div>
+        <div class="counter-days">${gd}</div>
+        <div class="counter-unit">${plural(gd)}</div>
+        <div class="counter-best">рекорд ${S.gamblingBestStreak}д</div>
+      </div>
+    </div>
+    <div class="milestones">
+      <div class="milestone-row">
+        <div class="milestone-header"><span>порно · →${pm.next}д</span><span>${Math.round(pm.pct)}%</span></div>
+        <div class="milestone-bar-bg"><div class="milestone-bar-fill porn-bar" style="width:${pm.pct}%"></div></div>
+        <div class="milestone-chips">${MILESTONES.map(m=>`<span class="chip ${pd>=m?'achieved':''}">${m}д</span>`).join('')}</div>
+      </div>
+      <div class="milestone-row">
+        <div class="milestone-header"><span>казино · →${gm.next}д</span><span>${Math.round(gm.pct)}%</span></div>
+        <div class="milestone-bar-bg"><div class="milestone-bar-fill gambling-bar" style="width:${gm.pct}%"></div></div>
+        <div class="milestone-chips">${MILESTONES.map(m=>`<span class="chip ${gd>=m?'achieved':''}">${m}д</span>`).join('')}</div>
+      </div>
+    </div>
+    <button class="btn btn-crisis" onclick="go('crisis')">⚡ Я чувствую тягу прямо сейчас</button>
+    <button class="btn btn-danger" onclick="go('relapse')">Зафиксировать срыв</button>
+  `;
+}
+
+// ============================================================
+// RELAPSE FORM
+// ============================================================
+let rfData = {};
+
+function renderRelapse(step) {
+  const el = document.getElementById('screen-relapse');
+  if (step === 'done') { renderPostRelapse(el); return; }
+  const content = { 1: step1Html, 2: step2Html, 3: step3Html, 4: step4Html }[step]();
+  el.innerHTML = `
+    <div class="step-ind">ШАГ ${step} / 4</div>
+    ${content}
+    <div class="step-nav">
+      ${step > 1 ? `<button class="btn btn-primary" style="flex:0.45" onclick="renderRelapse(${step-1})">← Назад</button>` : ''}
+      ${step < 4 ? `<button class="btn btn-primary" style="flex:1" onclick="nextStep(${step})">Далее →</button>` : ''}
+      ${step === 4 ? `<button class="btn btn-danger" style="flex:1" onclick="saveRelapse()">Зафиксировать</button>` : ''}
+    </div>
+  `;
+}
+
+function step1Html() {
+  const types = [
+    ['porn','Порно (с мастурбацией)'],
+    ['masturbation','Мастурбация без порно'],
+    ['gambling','Казино / ставки'],
+    ['toys','Секс-игрушки + порно'],
+  ];
+  return `<div class="form-card">
+    <div class="form-title">Тип срыва</div>
+    <div class="option-list">
+      ${types.map(([id,label]) => `<button class="option-btn ${rfData.type===id?'selected':''}" onclick="sel1('${id}',this)">${label}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function sel1(id, el) {
+  rfData.type = id;
+  document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function step2Html() {
+  const times = ['утро','день','вечер','ночь'];
+  const ctxs = [['home','Дома один'],['after_shift','После смены'],['after_stress','После стресса'],['bad_sleep','После плохого сна']];
+  return `
+  <div class="form-card">
+    <div class="form-title">Время суток</div>
+    <div class="option-grid">
+      ${times.map(t => `<button class="option-btn ${rfData.timeOfDay===t?'selected':''}" onclick="selTime('${t}',this)">${t}</button>`).join('')}
+    </div>
+  </div>
+  <div class="form-card">
+    <div class="form-title">Контекст</div>
+    <div class="option-list">
+      ${ctxs.map(([id,label]) => `<button class="option-btn ${rfData.context===id?'selected':''}" onclick="selCtx('${id}',this)">${label}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function selTime(v, el) {
+  rfData.timeOfDay = v;
+  el.closest('.option-grid').querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function selCtx(v, el) {
+  rfData.context = v;
+  el.closest('.option-list').querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function step3Html() {
+  const triggers = [
+    ['boredom','Скука и пустота'],
+    ['loneliness','Одиночество (вечер/ночь)'],
+    ['money','Тревога о деньгах / работе'],
+    ['future','Тревога о будущем / мобилизации'],
+    ['fatigue','Усталость после смены'],
+    ['anger','Злость или раздражение'],
+    ['health','Плохое самочувствие / сахар'],
+    ['procrastination','Прокрастинация (избегал)'],
+    ['habit','По привычке, без причины'],
+  ];
+  const sel = rfData.triggers || [];
+  return `<div class="form-card">
+    <div class="form-title">Триггеры (можно несколько)</div>
+    <div class="checkbox-list">
+      ${triggers.map(([id,label]) => `
+        <div class="checkbox-item ${sel.includes(id)?'checked':''}" onclick="toggleTrig('${id}',this)">
+          <div class="checkbox-box">${sel.includes(id)?chk():''}</div>
+          <span class="checkbox-label">${label}</span>
+        </div>`).join('')}
+    </div>
+    <textarea style="margin-top:12px" placeholder="Другое..." oninput="rfData.triggerOther=this.value">${rfData.triggerOther||''}</textarea>
+  </div>`;
+}
+
+function chk() { return '<svg width="11" height="11" viewBox="0 0 11 11"><path d="M1.5 5.5l2.5 2.5 5.5-5.5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'; }
+
+function toggleTrig(id, el) {
+  if (!rfData.triggers) rfData.triggers = [];
+  const i = rfData.triggers.indexOf(id);
+  if (i > -1) { rfData.triggers.splice(i, 1); el.classList.remove('checked'); el.querySelector('.checkbox-box').innerHTML = ''; }
+  else { rfData.triggers.push(id); el.classList.add('checked'); el.querySelector('.checkbox-box').innerHTML = chk(); }
+}
+
+function step4Html() {
+  return `<div class="form-card">
+    <div class="form-title">Честный комментарий (необязательно)</div>
+    <textarea style="height:140px" placeholder="Что происходило перед? Как себя чувствовал?" oninput="rfData.comment=this.value">${rfData.comment||''}</textarea>
+  </div>`;
+}
+
+function nextStep(s) {
+  if (s === 1 && !rfData.type) { toast('Выбери тип срыва'); return; }
+  renderRelapse(s + 1);
+}
+
+function saveRelapse() {
+  if (!rfData.type) { toast('Сначала выбери тип'); go('relapse'); return; }
+  const isPorn = ['porn','masturbation','toys'].includes(rfData.type);
+  const isGamb = rfData.type === 'gambling';
+  if (isPorn) {
+    const cur = daysSince(S.pornStartDate);
+    if (cur > S.pornBestStreak) S.pornBestStreak = cur;
+    S.pornStartDate = new Date().toISOString();
+  }
+  if (isGamb) {
+    const cur = daysSince(S.gamblingStartDate);
+    if (cur > S.gamblingBestStreak) S.gamblingBestStreak = cur;
+    S.gamblingStartDate = new Date().toISOString();
+  }
+  S.relapses.push({ id: Date.now(), ...rfData, date: new Date().toISOString() });
+  save(); rfData = {};
+  renderRelapse('done');
+}
+
+function renderPostRelapse(el) {
+  el.innerHTML = `
+    <div class="post-relapse">
+      <h2>ЗАФИКСИРОВАНО</h2>
+      <p>Счётчик сброшен.</p>
+      <p class="sub">Срыв — это данные, не приговор.</p>
+      <p class="q">Что сделаешь в следующие 10 минут?</p>
+      <div class="quick-actions">
+        <button class="btn btn-primary btn-small">Выйти на улицу</button>
+        <button class="btn btn-primary btn-small">Открыть игру</button>
+        <button class="btn btn-primary btn-small">Поесть нормально</button>
+        <button class="btn btn-primary btn-small">Лечь спать</button>
+        <button class="btn btn-primary btn-small">Написать кому-нибудь</button>
+      </div>
+      <button class="btn btn-primary" style="margin-top:28px" onclick="go('home')">← На главную</button>
+    </div>`;
+}
+
+// ============================================================
+// CRISIS
+// ============================================================
+let timerSecs = 600, timerPaused = false, breathCycle = 0;
+
+function renderCrisis() {
+  document.getElementById('screen-crisis').innerHTML = `
+    <div class="crisis-header">режим кризиса</div>
+    <div class="timer-block">
+      <div class="timer-display" id="ctimer">10:00</div>
+      <div class="timer-text">Тяга длится 3–7 минут.<br>Просто не действуй прямо сейчас.</div>
+      <div class="timer-controls">
+        <button class="timer-btn" id="tbtn" onclick="toggleTimer()">⏸ Пауза</button>
+        <button class="timer-btn" onclick="resetTimer()">↺ Сброс</button>
+      </div>
+    </div>
+    <div class="st">ДЫХАНИЕ 4-7-8</div>
+    <div class="breathing-block">
+      <div class="breathing-circle-wrap">
+        <div class="breathing-ring" id="bring" style="width:70px;height:70px"></div>
+        <div class="breathing-circle" id="bcircle"><span class="breath-num" id="bnum">—</span></div>
+      </div>
+      <div class="breath-phase-text" id="bphase">Готов начать?</div>
+      <div class="breath-cycle-text" id="bcycle">цикл 0/3</div>
+      <button class="breath-start-btn" id="bbtn" onclick="startBreath()">Начать дыхание</button>
+    </div>
+    <div class="st">СДЕЛАЙ ПРЯМО СЕЙЧАС</div>
+    <ul class="actions-list">
+      <li>Встань, выйди в другую комнату или на балкон</li>
+      <li>Выпей воды, проверь сахар</li>
+      <li>Открой BG3 / игру / что угодно</li>
+      <li>Напиши одно сообщение кому угодно</li>
+      <li>Ляг спать — если уже ночь</li>
+    </ul>
+    <div class="st">ЧТО СЕЙЧАС ПРОИСХОДИТ?</div>
+    <div class="form-card">
+      <textarea id="cnote" style="height:80px" placeholder="Пару строк — что происходит..."></textarea>
+      <button class="btn btn-primary" style="margin-top:10px" onclick="saveCNote()">Сохранить</button>
+    </div>`;
+  startTimer();
+}
+
+function startTimer() {
+  timerSecs = 600; timerPaused = false; clearInterval(timerInt);
+  timerInt = setInterval(() => {
+    if (timerPaused) return;
+    timerSecs--;
+    const el = document.getElementById('ctimer'); if (!el) { clearInterval(timerInt); return; }
+    if (timerSecs <= 0) {
+      clearInterval(timerInt);
+      el.textContent = 'ГОТОВО'; el.classList.add('done');
+    } else {
+      el.textContent = `${Math.floor(timerSecs/60)}:${String(timerSecs%60).padStart(2,'0')}`;
+    }
+  }, 1000);
+}
+
+function toggleTimer() {
+  timerPaused = !timerPaused;
+  const btn = document.getElementById('tbtn'); if (btn) btn.textContent = timerPaused ? '▶ Продолжить' : '⏸ Пауза';
+}
+function resetTimer() { clearInterval(timerInt); const el = document.getElementById('ctimer'); if (el) el.classList.remove('done'); startTimer(); }
+
+function startBreath() {
+  if (breathRunning) return;
+  breathRunning = true; breathCycle = 0;
+  const btn = document.getElementById('bbtn'); if (btn) btn.style.display = 'none';
+  doBreath('inhale', 0);
+}
+
+function doBreath(phase, cycle) {
+  const bnum = document.getElementById('bnum'), bphase = document.getElementById('bphase'),
+        bcycle = document.getElementById('bcycle'), bcircle = document.getElementById('bcircle'),
+        bring = document.getElementById('bring');
+  if (!bnum) return;
+
+  const cfg = { inhale: ['Вдох', 4, 'exhale', cycle], exhale: ['Выдох', 8, 'hold', cycle], hold: ['Задержка', 7, 'inhale', cycle+1] };
+  // Actually 4-7-8: inhale 4, hold 7, exhale 8
+  const order = { inhale: ['Вдох', 4, 'hold', cycle], hold: ['Задержка', 7, 'exhale', cycle], exhale: ['Выдох', 8, 'inhale', cycle+1] };
+  const [text, secs, next, nextCycle] = order[phase];
+
+  if (bphase) bphase.textContent = text;
+  if (bcycle) bcycle.textContent = `цикл ${cycle+1}/3`;
+
+  // Circle size animation
+  if (bcircle) {
+    const size = phase === 'inhale' ? '130px' : phase === 'hold' ? '130px' : '70px';
+    const startSize = phase === 'inhale' ? '70px' : phase === 'exhale' ? '130px' : '130px';
+    bcircle.style.width = startSize; bcircle.style.height = startSize;
+    setTimeout(() => { bcircle.style.width = size; bcircle.style.height = size; }, 50);
+    bcircle.style.transition = `width ${secs * 0.9}s ease, height ${secs * 0.9}s ease`;
+  }
+  if (bring) {
+    const rsize = phase === 'inhale' ? '155px' : phase === 'hold' ? '155px' : '70px';
+    bring.style.width = rsize; bring.style.height = rsize;
+    bring.style.transition = `width ${secs * 0.9}s ease, height ${secs * 0.9}s ease`;
+  }
+
+  let s = secs;
+  if (bnum) bnum.textContent = s;
+  clearInterval(breathInt);
+  breathInt = setInterval(() => {
+    s--;
+    const el = document.getElementById('bnum'); if (!el) { clearInterval(breathInt); return; }
+    el.textContent = Math.max(0, s);
+    if (s <= 0) {
+      clearInterval(breathInt);
+      if (next === 'inhale' && nextCycle >= 3) {
+        breathRunning = false;
+        const bp = document.getElementById('bphase'); if (bp) bp.textContent = 'Готово';
+        const bn = document.getElementById('bnum'); if (bn) bn.textContent = '✓';
+        const bc = document.getElementById('bcycle'); if (bc) bc.textContent = 'упражнение завершено';
+        const btn = document.getElementById('bbtn'); if (btn) { btn.style.display = 'inline-block'; btn.textContent = 'Повторить'; }
+      } else {
+        doBreath(next, nextCycle);
+      }
+    }
+  }, 1000);
+}
+
+function saveCNote() {
+  const note = document.getElementById('cnote'); if (!note || !note.value.trim()) return;
+  const d = todayStr();
+  let entry = S.diary.find(e => e.date === d);
+  if (!entry) { entry = {date:d, mood:null, energy:null, craving:null, note:'', crisisNote:''}; S.diary.push(entry); }
+  entry.crisisNote = (entry.crisisNote||'') + (entry.crisisNote ? '\n' : '') + '[Кризис ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) + '] ' + note.value.trim();
+  save(); toast('Запись сохранена'); note.value = '';
+}
+
+// ============================================================
+// STATS
+// ============================================================
+function renderStats() {
+  const el = document.getElementById('screen-stats');
+  const r = S.relapses;
+  const pr = r.filter(x => ['porn','masturbation','toys'].includes(x.type));
+  const gr = r.filter(x => x.type === 'gambling');
+  const pd = daysSince(S.pornStartDate), gd = daysSince(S.gamblingStartDate);
+
+  function avgInt(arr) {
+    if (arr.length < 2) return null;
+    const dates = arr.map(x => new Date(x.date)).sort((a,b) => a-b);
+    const diffs = [];
+    for (let i = 1; i < dates.length; i++) diffs.push((dates[i]-dates[i-1])/86400000);
+    return Math.round(diffs.reduce((a,b)=>a+b,0)/diffs.length);
+  }
+
+  const tLabels = {boredom:'Скука',loneliness:'Одиночество',money:'Деньги/работа',future:'Мобилизация',fatigue:'Усталость',anger:'Злость',health:'Сахар/здоровье',procrastination:'Прокрастинация',habit:'Привычка'};
+  const tCounts = {};
+  r.forEach(x => (x.triggers||[]).forEach(t => { tCounts[t] = (tCounts[t]||0)+1; }));
+  const top = Object.entries(tCounts).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxT = top.length ? top[0][1] : 1;
+
+  const timeCounts = {утро:0,день:0,вечер:0,ночь:0};
+  r.forEach(x => { if (x.timeOfDay && timeCounts[x.timeOfDay]!==undefined) timeCounts[x.timeOfDay]++; });
+  const maxTm = Math.max(...Object.values(timeCounts), 1);
+
+  // Heatmap 60 days
+  const cells = [];
+  for (let i = 59; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const ds = d.toISOString().split('T')[0];
+    const day = r.filter(x => x.date.startsWith(ds));
+    const hp = day.some(x => ['porn','masturbation','toys'].includes(x.type));
+    const hg = day.some(x => x.type==='gambling');
+    let cls = 'heatmap-cell';
+    if (hp && hg) cls += ' has-both'; else if (hp) cls += ' has-porn'; else if (hg) cls += ' has-gambling';
+    if (i === 0) cls += ' is-today';
+    cells.push(`<div class="${cls}"></div>`);
+  }
+
+  const pa = avgInt(pr), ga = avgInt(gr);
+
+  el.innerHTML = `
+    <div class="st">ТЕКУЩИЕ СЕРИИ</div>
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-card-title">Без порно</div><div class="stat-number" style="color:var(--porn)">${pd}</div><div class="stat-desc">дней · рекорд ${S.pornBestStreak}д</div></div>
+      <div class="stat-card"><div class="stat-card-title">Без казино</div><div class="stat-number" style="color:var(--gambling)">${gd}</div><div class="stat-desc">дней · рекорд ${S.gamblingBestStreak}д</div></div>
+    </div>
+    <div class="st">СРЕДНИЙ ИНТЕРВАЛ МЕЖДУ СРЫВАМИ</div>
+    <div class="stat-card">
+      <div class="interval-row"><span class="interval-label porn">порно</span> ${pa!==null?`<span class="interval-val">${pa}</span><span class="interval-unit">дн.</span>`:`<span style="color:var(--muted);font-size:13px">нужно ≥2 срывов</span>`}</div>
+      <div class="interval-row"><span class="interval-label gamb">казино</span> ${ga!==null?`<span class="interval-val">${ga}</span><span class="interval-unit">дн.</span>`:`<span style="color:var(--muted);font-size:13px">нужно ≥2 срывов</span>`}</div>
+      <div class="interval-note">Цель — чтобы это число росло. Даже если срывы есть.</div>
+    </div>
+    <div class="st">ПОСЛЕДНИЕ 60 ДНЕЙ</div>
+    <div class="stat-card">
+      <div class="heatmap-legend"><span><span style="color:var(--porn)">■</span> порно</span><span><span style="color:var(--gambling)">■</span> казино</span><span>□ сегодня</span></div>
+      <div class="heatmap">${cells.join('')}</div>
+    </div>
+    <div class="st">ВРЕМЯ СУТОК</div>
+    <div class="stat-card">
+      ${r.length ? `<div class="bar-chart">${Object.entries(timeCounts).map(([l,c])=>`<div class="bar-row"><div class="bar-label">${l}</div><div class="bar-track"><div class="bar-fill" style="width:${(c/maxTm)*100}%"></div></div><div class="bar-count">${c}</div></div>`).join('')}</div>` : `<div class="no-data">нет данных</div>`}
+    </div>
+    <div class="st">ТОП ТРИГГЕРОВ</div>
+    <div class="stat-card">
+      ${top.length ? `<div class="bar-chart">${top.map(([id,c])=>`<div class="bar-row"><div class="bar-label">${tLabels[id]||id}</div><div class="bar-track"><div class="bar-fill" style="width:${(c/maxT)*100}%"></div></div><div class="bar-count">${c}</div></div>`).join('')}</div>` : `<div class="no-data">нет данных</div>`}
+    </div>
+  `;
+}
+
+// ============================================================
+// DIARY
+// ============================================================
+let dEntry = {};
+
+function renderDiary() {
+  const td = todayStr();
+  const existing = S.diary.find(e => e.date === td);
+  dEntry = existing ? {...existing} : {date: td, mood: null, energy: null, craving: null, note: ''};
+  const past = S.diary.filter(e => e.date !== td).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,14);
+  const moods = ['😞','😐','🙂','😊'];
+  const energies = ['низкая','средняя','высокая'];
+  const cravings = ['нет','слабая','сильная','сорвался'];
+
+  document.getElementById('screen-diary').innerHTML = `
+    <div class="st">СЕГОДНЯ · ${td}</div>
+    <div class="diary-entry">
+      <div class="form-title">Настроение</div>
+      <div class="mood-row">${moods.map((e,i)=>`<button class="mood-btn ${dEntry.mood===i?'selected':''}" onclick="setMood(${i},this)">${e}</button>`).join('')}</div>
+      <div class="form-title">Энергия</div>
+      <div class="pill-group" id="pg-energy">${energies.map(v=>`<button class="pill ${dEntry.energy===v?'selected':''}" onclick="setEnergy('${v}',this)">${v}</button>`).join('')}</div>
+      <div class="form-title">Тяга сегодня</div>
+      <div class="pill-group" id="pg-craving">${cravings.map(v=>`<button class="pill ${dEntry.craving===v?'selected':''}" onclick="setCraving('${v}',this)">${v}</button>`).join('')}</div>
+      <div class="form-title">Заметка (необязательно)</div>
+      <textarea style="height:70px" placeholder="Сегодня было..." oninput="dEntry.note=this.value">${dEntry.note||''}</textarea>
+      <button class="btn btn-primary" style="margin-top:12px" onclick="saveDiary()">Сохранить</button>
+    </div>
+    ${past.length ? `
+      <div class="st">ИСТОРИЯ</div>
+      ${past.map(e=>{
+        const m = e.mood!==null ? moods[e.mood] : '—';
+        return `<div class="diary-past">
+          <div class="dpast-left">${e.date}</div>
+          <div class="dpast-right">
+            <span class="dpast-mood">${m}</span>
+            ${e.craving?`<span class="dpast-tag ${e.craving==='сорвался'?'relapsed':''}">${e.craving}</span>`:''}
+            ${e.energy?`<span class="dpast-tag">${e.energy}</span>`:''}
+          </div>
+        </div>`;
+      }).join('')}
+    ` : ''}
+  `;
+}
+
+function setMood(i, el) {
+  dEntry.mood = i;
+  document.querySelectorAll('.mood-btn').forEach((b,j) => b.classList.toggle('selected', j===i));
+}
+function setEnergy(v, el) {
+  dEntry.energy = v;
+  document.getElementById('pg-energy').querySelectorAll('.pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function setCraving(v, el) {
+  dEntry.craving = v;
+  document.getElementById('pg-craving').querySelectorAll('.pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function saveDiary() {
+  const i = S.diary.findIndex(e => e.date === dEntry.date);
+  if (i > -1) S.diary[i] = {...dEntry}; else S.diary.push({...dEntry});
+  save(); toast('Сохранено');
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+function renderSettings() {
+  document.getElementById('screen-settings').innerHTML = `
+    <div class="st">ПРОФИЛЬ</div>
+    <div class="setting-block">
+      <label class="setting-label">Имя</label>
+      <input type="text" id="sname" value="${S.name}" placeholder="Алексей">
+    </div>
+    <div class="st">ДАТЫ НАЧАЛА СЕРИИ (вручную)</div>
+    <div class="setting-block">
+      <label class="setting-label">Без порно — дата начала</label>
+      <input type="date" id="sporn" value="${S.pornStartDate?S.pornStartDate.split('T')[0]:''}">
+    </div>
+    <div class="setting-block">
+      <label class="setting-label">Без казино — дата начала</label>
+      <input type="date" id="sgamb" value="${S.gamblingStartDate?S.gamblingStartDate.split('T')[0]:''}">
+    </div>
+    <button class="btn btn-primary" onclick="saveSettings()">Сохранить настройки</button>
+    <div class="st">ДАННЫЕ</div>
+    <button class="btn btn-primary" onclick="exportData()">Экспорт в JSON</button>
+    <button class="btn btn-destructive" onclick="resetData()">Сбросить все данные</button>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:20px;letter-spacing:1px">
+      ТРЕКЕР СВОБОДЫ · v1.0<br>
+      Все данные хранятся только на этом устройстве.
+    </div>
+  `;
+}
+
+function saveSettings() {
+  const n = document.getElementById('sname').value.trim();
+  const pd = document.getElementById('sporn').value;
+  const gd = document.getElementById('sgamb').value;
+  if (n) S.name = n;
+  if (pd) S.pornStartDate = new Date(pd + 'T00:00:00').toISOString();
+  if (gd) S.gamblingStartDate = new Date(gd + 'T00:00:00').toISOString();
+  save(); toast('Сохранено'); renderHome();
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(S, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = 'tracker-' + todayStr() + '.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function resetData() {
+  if (confirm('Удалить все данные? Это необратимо.')) {
+    localStorage.removeItem('tracker_v1');
+    S = {...DEFAULTS}; go('home'); toast('Данные удалены');
+  }
+}
+
+// ============================================================
+// PWA
+// ============================================================
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  document.getElementById('install-banner').classList.add('visible');
+});
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('install-btn').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById('install-banner').classList.remove('visible');
+  });
+  document.getElementById('install-close').addEventListener('click', () => {
+    document.getElementById('install-banner').classList.remove('visible');
+  });
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderHome();
+</script>
+</body>
+</html>
